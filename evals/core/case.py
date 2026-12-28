@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 DATASETS = Path(__file__).resolve().parent.parent / "datasets"
+TAG_KEYS = ("difficulty", "category", "split", "kind", "known_issue")
 
 
 @dataclass(frozen=True)
@@ -20,9 +21,9 @@ class EvalCase:
     def from_dict(cls, row: dict[str, Any]) -> "EvalCase":
         if "id" not in row or "input" not in row:
             raise ValueError(f"row needs 'id' and 'input': {row}")
-        tags = {k: str(row[k]) for k in ("difficulty", "category", "split") if k in row}
-        extra = {k: v for k, v in row.items() if k not in ("id", "input", "expected", "difficulty", "category", "split")}
-        return cls(id=str(row["id"]), input=str(row["input"]), expected=row.get("expected", extra or None), tags=tags)
+        tags = {k: str(row[k]) for k in TAG_KEYS if k in row}
+        expected = row.get("expected", row.get("expected_banned"))
+        return cls(id=str(row["id"]), input=str(row["input"]), expected=expected, tags=tags)
 
 
 def load_jsonl(name: str) -> list[dict[str, Any]]:
