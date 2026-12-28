@@ -9,10 +9,11 @@
   },
   "scripts": {
     "dev:api": "pnpm --filter @quillmere/api dev",
-    "test": "pnpm -r test",
     "typecheck": "pnpm -r typecheck",
-    "evals": "cd evals && python3 -m pytest -q",
-    "evals:report": "cd evals && python3 run_report.py",
-    "evals:live": "cd evals && EVAL_LIVE=1 python3 -m pytest -q -m live"
+    "evals": "pnpm --filter @quillmere/evals test",
+    "evals:report": "pnpm --filter @quillmere/evals report",
+    "evals:live": "pnpm --filter @quillmere/evals test:live",
+    "test": "pnpm -r test",
+    "build:llm": "pnpm --filter @quillmere/llm build"
   }
 }

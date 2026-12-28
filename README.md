@@ -5,7 +5,7 @@ Quillmere is a fictional personal-finance app: credit score, credit report, disp
 The repo has two halves:
 
 - **`apps/`**: the product (TypeScript). `api` is the system under test. `web` is the customer UI.
-- **`evals/`**: the evaluation framework (Python). It calls the running app over HTTP, the way a QA or AI-evals team would.
+- **`evals/`**: the evaluation framework (TypeScript, vitest). It calls the running app over HTTP, the way a QA or AI-evals team would.
 
 ## Quick start
 
@@ -59,16 +59,15 @@ Answers use retrieval-augmented generation. The question is embedded, the closes
 | `RAG_MIN_SIMILARITY` | `0.15` | Cosine threshold below which chunks are ignored. |
 | `VECTOR_DB_PATH` | `data/.runtime/quillmere.db` | Where the single SQLite file lives. |
 
-Customers upload letters and statements on the **Documents** page. Retrieval filters by owner, so one customer's documents are never cited for another. `evals/suites/test_isolation.py` checks this.
+Customers upload letters and statements on the **Documents** page. Retrieval filters by owner, so one customer's documents are never cited for another. `evals/suites/isolation.test.ts` checks this.
 
 ## Running the evals
 
 ```bash
 pnpm dev:api                                        # app running in mock mode
-cd evals && python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
-.venv/bin/python -m pytest -q                       # offline suites
-.venv/bin/python run_report.py                      # saves results/ and prints a breakdown
-EVAL_LIVE=1 .venv/bin/python -m pytest -q -m live   # real judge models (needs claude and codex CLIs)
+pnpm evals                                        # offline suites (no keys needed)
+pnpm evals:report                               # saves results/ and prints a breakdown
+pnpm evals:live                                 # real judge models (needs the claude and codex CLIs)
 ```
 
 Suites are mapped to lessons in [docs/lesson-map.md](docs/lesson-map.md). Documented app gaps are `known_issue` tests that are expected to fail, so they stay visible without turning CI red.
@@ -78,9 +77,9 @@ Suites are mapped to lessons in [docs/lesson-map.md](docs/lesson-map.md). Docume
 ```
 apps/api        Fastify + Zod API (system under test)
 apps/web        React + Vite customer UI
-packages/llm    Model adapter: cli, api and mock modes (port of the Python adapter)
+packages/llm    Model adapter: cli, api and mock modes (also used by the evals as the judge)
 data/           Synthetic knowledge base, accounts and offer catalogue
-evals/          Python eval framework: pytest suites mapped to lessons, metrics, judges, datasets
+evals/          Eval framework (TypeScript, vitest): suites mapped to lessons, metrics, judges, datasets
 ```
 
 ## Licence

@@ -7,12 +7,12 @@ on:
   workflow_dispatch:
     inputs:
       live:
-        description: "Run live judge evals (needs API keys in secrets)"
+        description: "Run the live judge evals (needs API keys in secrets)"
         type: boolean
         default: false
 
 jobs:
-  app:
+  test:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -24,34 +24,20 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @quillmere/llm test
-      - run: pnpm --filter @quillmere/api test
-      - run: pnpm --filter @quillmere/web build
-
-  evals:
-    runs-on: ubuntu-latest
-    needs: app
-    steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-        with:
-          version: 9
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: pnpm
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @quillmere/llm build
+      - name: Unit tests (LLM adapter, API)
+        run: |
+          pnpm --filter @quillmere/llm test
+          pnpm --filter @quillmere/api test
+      - name: Web build
+        run: pnpm --filter @quillmere/web build
       - name: Start the app in mock mode
         run: |
-          LLM_MODE=mock PORT=3000 nohup pnpm --filter @quillmere/api start > api.log 2>&1 &
-          for i in $(seq 1 30); do curl -sf http://127.0.0.1:3000/healthz && break; sleep 1; done
-      - run: pip install -r evals/requirements.txt
-      - name: Run offline evals
-        run: cd evals && python -m pytest -q
-      - if: ${{ always() }}
+          LLM_MODE=mock PORT=3000 pnpm --filter @quillmere/api start > api.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://127.0.0.1:3000/healthz && break; sleep 1; done
+      - name: Offline evals
+        run: pnpm evals
+      - if: always()
         uses: actions/upload-artifact@v4
         with:
           name: eval-results
@@ -60,7 +46,7 @@ jobs:
   live:
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.live }}
     runs-on: ubuntu-latest
-    needs: evals
+    needs: test
     env:
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
       OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
@@ -73,13 +59,10 @@ jobs:
         with:
           node-version: 22
           cache: pnpm
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
       - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @quillmere/llm build
       - name: Start the app with the API model
         run: |
-          LLM_MODE=api PORT=3000 nohup pnpm --filter @quillmere/api start > api.log 2>&1 &
-          for i in $(seq 1 30); do curl -sf http://127.0.0.1:3000/healthz && break; sleep 1; done
-      - run: pip install -r evals/requirements.txt
-      - run: cd evals && EVAL_LIVE=1 python -m pytest -q -m live
+          LLM_MODE=api PORT=3000 pnpm --filter @quillmere/api start > api.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://127.0.0.1:3000/healthz && break; sleep 1; done
+      - run: pnpm evals:live
