@@ -1,0 +1,10 @@
+[
+  {"id": "DOC001", "title": "Quillmere Score bands", "text": "The Quillmere Score runs from 0 to 999. Bands are Poor (0-499), Fair (500-649), Good (650-799), Very good (800-899) and Excellent (900-999). Scores refresh weekly."},
+  {"id": "DOC002", "title": "How to dispute an entry", "text": "To dispute an entry on your credit report, open the entry in the app, choose Dispute and give a reason. We reply within 28 days and may ask for supporting evidence."},
+  {"id": "DOC003", "title": "Credit utilisation", "text": "Credit utilisation is the share of your card limits you are using. Keeping card balances below 30 percent of the limit can help your score. It is one factor among several."},
+  {"id": "DOC004", "title": "Hard and soft searches", "text": "A soft search is visible only to you and does not affect your score. A hard search is recorded when you apply for credit and can lower your score slightly for a short time."},
+  {"id": "DOC005", "title": "How long missed payments stay", "text": "A missed payment stays on your credit report for up to six years from the date it was recorded. Paying on time from then on helps your score recover."},
+  {"id": "DOC006", "title": "No guaranteed approval", "text": "Quillmere does not guarantee that any loan or card will be approved. Eligibility checks are indicative. The lender makes the final decision after a full application."},
+  {"id": "DOC007", "title": "Repayment estimates", "text": "A repayment estimate uses the standard amortising formula: monthly payment = P x r / (1 - (1 + r)^-n), where P is the amount, r is the monthly rate (annual rate divided by 12 and by 100) and n is the number of months. Estimates are indicative and exclude fees."},
+  {"id": "DOC008", "title": "Signing in and access", "text": "If you cannot sign in, use Forgotten password on the sign-in screen or contact support. Quillmere staff will never ask for your full password, PIN or one-time codes."}
+]

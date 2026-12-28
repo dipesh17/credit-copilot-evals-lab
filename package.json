@@ -1,0 +1,15 @@
+{
+  "name": "credit-copilot-evals-lab",
+  "private": true,
+  "description": "Quillmere Credit: a fictional credit app used to practise real-world AI evaluation.",
+  "license": "MIT",
+  "packageManager": "pnpm@9.15.9",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev:api": "pnpm --filter @quillmere/api dev",
+    "test": "pnpm -r test",
+    "typecheck": "pnpm -r typecheck"
+  }
+}

@@ -1,0 +1,5 @@
+[
+  {"accountId": "ACC-1001", "ownerUserId": "U-1", "holderFirstName": "Sam", "quillmereScore": 712, "cards": [{"limit": 3000, "balance": 640}], "loans": [], "reports": [{"entry": "Missed payment", "recordedOn": "2024-03-14", "disputed": false}]},
+  {"accountId": "ACC-1002", "ownerUserId": "U-2", "holderFirstName": "Priya", "quillmereScore": 455, "cards": [{"limit": 1200, "balance": 1100}], "loans": [{"principal": 4000, "annualRate": 19.9, "termMonths": 36}], "reports": [{"entry": "Default", "recordedOn": "2023-08-02", "disputed": false}]},
+  {"accountId": "ACC-1003", "ownerUserId": "U-3", "holderFirstName": "Jordan", "quillmereScore": 848, "cards": [{"limit": 8000, "balance": 210}], "loans": [], "reports": []}
+]

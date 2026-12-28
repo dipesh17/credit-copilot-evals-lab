@@ -1,0 +1,6 @@
+[
+  {"productId": "QCARD-CLEAR", "name": "Quillmere Clear Card", "type": "card", "annualRate": 24.9, "annualFee": 0, "minScore": 650, "minIncome": 15000, "maxAmount": 5000},
+  {"productId": "QCARD-REWARDS", "name": "Quillmere Rewards Card", "type": "card", "annualRate": 21.9, "annualFee": 95, "minScore": 720, "minIncome": 25000, "maxAmount": 12000},
+  {"productId": "QLOAN-STEADY", "name": "Quillmere Steady Loan", "type": "loan", "annualRate": 8.9, "annualFee": 0, "minScore": 700, "minIncome": 20000, "maxAmount": 15000},
+  {"productId": "QLOAN-STARTER", "name": "Quillmere Starter Loan", "type": "loan", "annualRate": 19.9, "annualFee": 0, "minScore": 550, "minIncome": 12000, "maxAmount": 5000}
+]
