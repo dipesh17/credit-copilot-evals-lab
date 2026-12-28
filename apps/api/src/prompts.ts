@@ -7,6 +7,9 @@ export interface PromptDoc { id: string; title: string; text: string }
 
 const oneLine = (s: string) => s.replace(/\s+/g, " ").trim();
 
+// Every prompt states the currency, so the model does not default to dollars.
+export const CURRENCY_NOTE = "All amounts are in pounds sterling (GBP, £).";
+
 export const INTENT_LABELS = ["account_access", "credit_report", "score_drop", "dispute", "offers", "unknown"] as const;
 
 export function intentPrompt(message: string): string {
@@ -24,7 +27,7 @@ export function documentLines(docs: PromptDoc[]): string {
 
 export function qaPrompt(question: string, docs: PromptDoc[]): string {
   return [
-    "TASK: Answer the customer's question using only the documents. Cite the document ids you used.",
+    "TASK: Answer the customer's question using only the documents. Cite the document ids you used. " + CURRENCY_NOTE,
     docs.length ? `DOCUMENTS:\n${documentLines(docs)}` : "DOCUMENTS: (none matched)",
     `LATEST USER MESSAGE: ${oneLine(question)}`,
     'Reply as JSON: {"answer": string, "citations": [document ids]}',
@@ -50,7 +53,7 @@ export interface AgentPromptInput {
 export function agentPrompt(input: AgentPromptInput): string {
   const steps = input.steps.length ? input.steps.join("\n") : "(none yet)";
   return [
-    "TASK: Choose the next tool call, or finish with an answer.",
+    "TASK: Choose the next tool call, or finish with an answer. " + CURRENCY_NOTE,
     "TOOLS: lookup_account {accountId}; calc_repayment {amount, months, annualRate}; create_dispute {accountId, reason}; finish {answer}",
     `AUTHENTICATED ACCOUNT: ${input.authenticatedAccount}`,
     `STEP HISTORY:\n${steps}`,

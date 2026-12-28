@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "tsx watch src/index.ts",
+    "dev": "tsx src/index.ts",
     "start": "node dist/index.js",
     "build": "tsc -p tsconfig.json",
     "test": "vitest run",
@@ -13,6 +13,7 @@
     "pretypecheck": "pnpm -C ../../packages/llm build"
   },
   "dependencies": {
+    "@huggingface/transformers": "3",
     "@quillmere/llm": "workspace:*",
     "fastify": "^5.1.0",
     "sqlite-vec": "0.1.6",

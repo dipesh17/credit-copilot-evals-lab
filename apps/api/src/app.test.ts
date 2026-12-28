@@ -97,6 +97,27 @@ describe("persistence", () => {
     second.store.close();
   });
 
+  it("keeps customer documents when the embedding model changes", async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "quillmere-"));
+    cleanup.push(() => rmSync(dir, { recursive: true, force: true }));
+    const dbPath = path.join(dir, "switch.db");
+
+    const first = await newApp(dbPath);
+    const up = await post(first.app, "/v1/documents", { accountId: "ACC-1001", title: "Brindle letter", text: "Brindle Bank reduced your overdraft limit on 3 May." });
+    first.store.close();
+
+    // A different embedder (new name, new dimension) must re-embed the stored chunks, not delete them.
+    const other = new (class extends HashEmbedder {
+      name = "hash-64";
+      dim = 64;
+    })();
+    const store = await createStore({ dbPath, embedder: other });
+    expect(store.vectors.listDocuments("ACC-1001").map((d) => d.id)).toContain(up.documentId);
+    const { hits } = await (await import("./rag.js")).retrieve(store.vectors, "overdraft limit reduced", "ACC-1001", 3);
+    expect(hits.map((h) => h.documentId)).toContain(up.documentId);
+    store.close();
+  });
+
   it("stores every response trace", async () => {
     const { app, store } = await newApp();
     const body = await post(app, "/v1/intent", { message: "I want to dispute an entry" });

@@ -25,6 +25,7 @@ export async function createStore(opts: StoreOptions = {}): Promise<Store> {
   const db = openDb(dbPath);
   const embedder = opts.embedder ?? createEmbedder();
   const vectors = new VectorStore(db, embedder);
+  await vectors.init();
   for (const doc of knowledgeBase) {
     await vectors.upsertDocument({ id: doc.id, owner: "public", title: doc.title, text: doc.text });
   }

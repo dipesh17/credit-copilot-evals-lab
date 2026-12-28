@@ -39,19 +39,27 @@ export function chunkText(text: string): string[] {
 }
 
 export class VectorStore {
-  constructor(private db: DatabaseSync, private embedder: Embedder) {
-    this.ensureIndex();
-  }
+  constructor(private db: DatabaseSync, private embedder: Embedder) {}
 
-  // The vector table is sized to the embedder. If the embedder changes, every chunk is re-embedded.
-  private ensureIndex(): void {
+  // Creates the vector table for the current embedder. If the embedder changed, the stored chunks are
+  // re-embedded, so documents (including customer uploads) survive a model change.
+  async init(): Promise<void> {
     const meta = this.db.prepare("SELECT value FROM meta WHERE key = 'embedder'").get() as { value: string } | undefined;
-    if (meta?.value !== this.embedder.name) {
-      this.db.exec("DROP TABLE IF EXISTS vec_chunks;");
-      this.db.exec(`CREATE VIRTUAL TABLE vec_chunks USING vec0(embedding float[${this.embedder.dim}]);`);
+    if (meta?.value === this.embedder.name) return;
+    this.db.exec("DROP TABLE IF EXISTS vec_chunks;");
+    this.db.exec(`CREATE VIRTUAL TABLE vec_chunks USING vec0(embedding float[${this.embedder.dim}]);`);
+    const chunks = this.db.prepare("SELECT id, document_id, text FROM chunks ORDER BY id").all() as Array<{ id: number; document_id: string; text: string }>;
+    const title = this.db.prepare("SELECT title FROM documents WHERE id = ?");
+    const insertVector = this.db.prepare("INSERT INTO vec_chunks (rowid, embedding) VALUES (?, ?)");
+    const vectors = await this.embedder.embed(chunks.map((c) => `${(title.get(c.document_id) as { title: string }).title}. ${c.text}`));
+    this.db.exec("BEGIN");
+    try {
+      chunks.forEach((c, i) => insertVector.run(BigInt(c.id), vectors[i]));
       this.db.prepare("INSERT OR REPLACE INTO meta (key, value) VALUES ('embedder', ?)").run(this.embedder.name);
-      this.db.exec("DELETE FROM chunks;");
-      this.db.exec("DELETE FROM documents;");
+      this.db.exec("COMMIT");
+    } catch (err) {
+      this.db.exec("ROLLBACK");
+      throw err;
     }
   }
 

@@ -11,22 +11,23 @@ The repo has two halves:
 
 ```bash
 pnpm install
-cp .env.example .env            # LLM_MODE=mock works offline with no keys
+cp .env.example .env            # no API keys needed: uses your Claude and Codex CLI logins
 pnpm dev:api                    # API on http://127.0.0.1:3000
 pnpm --filter @quillmere/web dev  # UI on http://localhost:5173
 ```
 
 Sign in with any test customer on the sign-in page. Passwords are not checked in this demo.
 
-## LLM modes
+## How replies are generated
+
+No API keys. Every reply comes from the CLI you are already logged into, the same way `llm_adapter.py` works:
 
 | `LLM_MODE` | What it does |
 |---|---|
-| `mock` (default) | Deterministic responses, offline and free. Used by CI. Has deliberate weaknesses so evals have real failures to find. |
-| `cli` | Uses the `claude` and `codex` CLIs you are logged into. |
-| `api` | Uses `ANTHROPIC_API_KEY` and `OPENAI_API_KEY`. |
+| `cli` (default) | Runs `claude -p` for the app model and `codex exec` for the judge. Uses your Claude and ChatGPT subscriptions. |
+| `mock` | Deterministic responses, offline and free. Used by CI and the deterministic eval suite. Has deliberate weaknesses so evals have real failures to find. |
 
-The app model defaults to `claude-opus-5-5` (set `ANTHROPIC_MODEL` to change it). The judge defaults to `gpt-6-luna`.
+The app model defaults to `claude-opus-5-5` (set `ANTHROPIC_MODEL`). The judge defaults to `gpt-6-luna` (set `OPEN_AI_MODEL`).
 
 ## Features and where they are tested
 
@@ -54,8 +55,8 @@ Answers use retrieval-augmented generation. The question is embedded, the closes
 
 | Setting | Default | Notes |
 |---|---|---|
-| `EMBEDDING_PROVIDER` | `hash` | Deterministic and offline (used by CI). Good for exact terms, weak on paraphrase. |
-| `EMBEDDING_PROVIDER=openai` | off | Semantic embeddings (`text-embedding-3-small`). Needs `OPENAI_API_KEY`. Not yet exercised against the live API. |
+| `EMBEDDING_PROVIDER` | `local` | all-MiniLM-L6-v2 running in Node. No key. Downloads the model once, then works offline. |
+| `EMBEDDING_PROVIDER=hash` | off | Keyword-style vectors with no download. Used by CI and the unit tests. |
 | `RAG_MIN_SIMILARITY` | `0.15` | Cosine threshold below which chunks are ignored. |
 | `VECTOR_DB_PATH` | `data/.runtime/quillmere.db` | Where the single SQLite file lives. |
 
@@ -64,7 +65,8 @@ Customers upload letters and statements on the **Documents** page. Retrieval fil
 ## Running the evals
 
 ```bash
-pnpm dev:api                                        # app running in mock mode
+pnpm dev:api                                        # app running, replies from the CLIs
+pnpm dev:api:mock                                   # offline mock mode, used by the deterministic suite
 pnpm evals                                        # offline suites (no keys needed)
 pnpm evals:report                               # saves results/ and prints a breakdown
 pnpm evals:live                                 # real judge models (needs the claude and codex CLIs)
@@ -77,7 +79,7 @@ Suites are mapped to lessons in [docs/lesson-map.md](docs/lesson-map.md). Docume
 ```
 apps/api        Fastify + Zod API (system under test)
 apps/web        React + Vite customer UI
-packages/llm    Model adapter: cli, api and mock modes (also used by the evals as the judge)
+packages/llm    CLI adapter (claude and codex) and a mock mode, also used by the evals as the judge
 data/           Synthetic knowledge base, accounts and offer catalogue
 evals/          Eval framework (TypeScript, vitest): suites mapped to lessons, metrics, judges, datasets
 ```

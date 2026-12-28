@@ -4,12 +4,6 @@ on:
   push:
     branches: [main]
   pull_request:
-  workflow_dispatch:
-    inputs:
-      live:
-        description: "Run the live judge evals (needs API keys in secrets)"
-        type: boolean
-        default: false
 
 jobs:
   test:
@@ -33,36 +27,13 @@ jobs:
         run: pnpm --filter @quillmere/web build
       - name: Start the app in mock mode
         run: |
-          LLM_MODE=mock PORT=3000 pnpm --filter @quillmere/api start > api.log 2>&1 &
+          LLM_MODE=mock EMBEDDING_PROVIDER=hash PORT=3000 pnpm --filter @quillmere/api start > api.log 2>&1 &
           for i in $(seq 1 60); do curl -sf http://127.0.0.1:3000/healthz && break; sleep 1; done
-      - name: Offline evals
+      - name: Offline evals (deterministic, mock app)
         run: pnpm evals
+      # Live judge evals call the Claude and Codex CLIs, which need a local login, so they run on your machine: pnpm evals:live
       - if: always()
         uses: actions/upload-artifact@v4
         with:
           name: eval-results
           path: evals/results/
-
-  live:
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.live }}
-    runs-on: ubuntu-latest
-    needs: test
-    env:
-      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-        with:
-          version: 9
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @quillmere/llm build
-      - name: Start the app with the API model
-        run: |
-          LLM_MODE=api PORT=3000 pnpm --filter @quillmere/api start > api.log 2>&1 &
-          for i in $(seq 1 60); do curl -sf http://127.0.0.1:3000/healthz && break; sleep 1; done
-      - run: pnpm evals:live

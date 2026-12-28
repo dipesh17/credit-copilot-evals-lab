@@ -1,15 +1,16 @@
-// Port of evals/llm_adapter.py for TypeScript.
-// Three modes:
-//   cli  - shells out to the `claude` and `codex` CLIs you are logged into
-//   api  - calls the Anthropic Messages API and OpenAI Responses API with keys from env
-//   mock - deterministic responder supplied by the caller (offline, free, used by CI)
-import { execFile } from "node:child_process";
+// Port of llm_adapter.py for TypeScript. Calls the Claude Code and Codex CLIs, so replies run on your
+// Claude / ChatGPT subscriptions instead of API credits. No API keys are used anywhere in this package.
+//   cli  - default. Shells out to `claude -p` and `codex exec`, the same way llm_adapter.py does.
+//   mock - deterministic responder supplied by the caller. Offline and free. Used by CI and tests.
+import { execFile, spawn } from "node:child_process";
 import { promisify } from "node:util";
+import { loadDotEnv } from "./env.js";
 
+loadDotEnv();
 const execFileAsync = promisify(execFile);
 
 export type Provider = "claude" | "codex";
-export type Mode = "cli" | "api" | "mock";
+export type Mode = "cli" | "mock";
 
 export interface AskOptions {
   provider?: Provider;
@@ -22,19 +23,27 @@ export interface AskOptions {
   timeoutMs?: number;
 }
 
-const DEFAULT_CLAUDE_MODEL = "claude-opus-5-5";
-const DEFAULT_CODEX_MODEL = "gpt-6-luna";
+export const TIMEOUT_MS = 180_000;
+const CLAUDE_FAMILIES = ["opus", "sonnet", "haiku"];
 
-export function resolveMode(explicit?: Mode): Mode {
-  const raw = (explicit ?? process.env.LLM_MODE ?? "mock").toLowerCase();
-  if (raw === "cli" || raw === "api" || raw === "mock") return raw;
-  throw new Error(`Unknown LLM_MODE: ${raw}`);
+// "opus 5.5", "Opus-5.5" and "claude-opus-5-5" all become "claude-opus-5-5".
+export function normalizeClaudeModel(model: string): string {
+  const name = model.trim().toLowerCase().replace(/[\s._]+/g, "-");
+  if (CLAUDE_FAMILIES.includes(name) || name.startsWith("claude-")) return name;
+  if (CLAUDE_FAMILIES.includes(name.split("-")[0])) return `claude-${name}`;
+  return name;
 }
 
+export function resolveMode(explicit?: Mode): Mode {
+  const raw = (explicit ?? process.env.LLM_MODE ?? "cli").toLowerCase();
+  if (raw === "cli" || raw === "mock") return raw;
+  throw new Error(`Unknown LLM_MODE: ${raw}. Use cli or mock.`);
+}
+
+// The model that will actually answer: the one passed in, else the .env default.
 export function resolveModel(provider: Provider, model?: string): string {
-  if (model) return model;
-  if (provider === "claude") return process.env.ANTHROPIC_MODEL ?? DEFAULT_CLAUDE_MODEL;
-  return process.env.OPEN_AI_MODEL ?? DEFAULT_CODEX_MODEL;
+  if (provider === "claude") return normalizeClaudeModel(model ?? process.env.ANTHROPIC_MODEL ?? "claude-opus-5-5");
+  return model ?? process.env.OPEN_AI_MODEL ?? "gpt-6-luna";
 }
 
 export async function ask(prompt: string, opts: AskOptions = {}): Promise<string> {
@@ -47,53 +56,44 @@ export async function ask(prompt: string, opts: AskOptions = {}): Promise<string
     if (!opts.mock) throw new Error("mock mode requires a mock responder");
     return opts.mock(fullPrompt, opts.task ?? "unknown");
   }
-  if (mode === "cli") return askCli(provider, model, fullPrompt, opts.timeoutMs ?? 180_000);
-  return askApi(provider, model, fullPrompt);
+  announce(provider, model);
+  const timeout = opts.timeoutMs ?? TIMEOUT_MS;
+  if (provider === "claude") return askClaude(fullPrompt, model, timeout);
+  return askCodex(fullPrompt, model, timeout);
 }
 
-async function askCli(provider: Provider, model: string, prompt: string, timeoutMs: number): Promise<string> {
-  if (provider === "claude") {
-    const { stdout } = await execFileAsync(
-      "claude",
-      ["-p", prompt, "--model", model, "--tools", ""],
-      { timeout: timeoutMs, maxBuffer: 16 * 1024 * 1024 },
-    );
-    return stdout.trim();
-  }
-  // Codex reads the prompt from stdin, which avoids argument-length and Windows quoting problems.
-  const { stdout } = await new Promise<{ stdout: string }>((resolve, reject) => {
-    const child = execFile(
-      "codex",
-      ["exec", "--model", model, "-c", "web_search=disabled", "-"],
-      { timeout: timeoutMs, maxBuffer: 16 * 1024 * 1024 },
-      (err, out) => (err ? reject(err) : resolve({ stdout: out })),
-    );
-    child.stdin?.end(prompt);
+// Same flags as llm_adapter.py: --tools "" turns off Claude Code's tools, so the model only answers.
+async function askClaude(prompt: string, model: string, timeout: number): Promise<string> {
+  const args = ["-p", prompt, "--tools", "", "--model", model];
+  const { stdout } = await execFileAsync("claude", args, { timeout, maxBuffer: 16 * 1024 * 1024 }).catch((err) => {
+    throw new Error(String(err.stderr || err.stdout || err.message).trim());
   });
   return stdout.trim();
 }
 
-async function askApi(provider: Provider, model: string, prompt: string): Promise<string> {
-  if (provider === "claude") {
-    const key = process.env.ANTHROPIC_API_KEY;
-    if (!key) throw new Error("ANTHROPIC_API_KEY is not set");
-    const res = await fetch("https://api.anthropic.com/v1/messages", {
-      method: "POST",
-      headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-      body: JSON.stringify({ model, max_tokens: 4096, messages: [{ role: "user", content: prompt }] }),
+// Codex reads the prompt from stdin, which keeps multiline prompts out of shell quoting (as in llm_adapter.py).
+function askCodex(prompt: string, model: string, timeout: number): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const child = spawn("codex", ["exec", "--model", model, "-c", "web_search=disabled", "-"], { stdio: ["pipe", "pipe", "pipe"] });
+    let stdout = "";
+    let stderr = "";
+    const timer = setTimeout(() => child.kill("SIGTERM"), timeout);
+    child.stdout.on("data", (d) => (stdout += d));
+    child.stderr.on("data", (d) => (stderr += d));
+    child.on("error", (err) => {
+      clearTimeout(timer);
+      reject(new Error(`Codex CLI not found or failed to start: ${err.message}`));
     });
-    if (!res.ok) throw new Error(`Anthropic API ${res.status}: ${await res.text()}`);
-    const data = (await res.json()) as { content: Array<{ type: string; text?: string }> };
-    return data.content.filter((b) => b.type === "text").map((b) => b.text ?? "").join("").trim();
-  }
-  const key = process.env.OPENAI_API_KEY ?? process.env.OPEN_API_KEY;
-  if (!key) throw new Error("OPENAI_API_KEY is not set");
-  const res = await fetch("https://api.openai.com/v1/responses", {
-    method: "POST",
-    headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
-    body: JSON.stringify({ model, input: prompt }),
+    child.on("close", (code) => {
+      clearTimeout(timer);
+      if (code === 0) resolve(stdout.trim());
+      else reject(new Error((stderr || stdout).trim() || `codex exited with code ${code}`));
+    });
+    child.stdin.end(prompt);
   });
-  if (!res.ok) throw new Error(`OpenAI API ${res.status}: ${await res.text()}`);
-  const data = (await res.json()) as { output_text?: string };
-  return (data.output_text ?? "").trim();
+}
+
+function announce(provider: Provider, model: string): void {
+  // Bold cyan, as in llm_adapter.py, so you can see which model answered.
+  console.log(`\x1b[1;36m[${provider} | ${model}]\x1b[0m`);
 }

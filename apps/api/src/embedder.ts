@@ -1,6 +1,10 @@
-// Turns text into vectors. Two providers:
-//   hash   - deterministic feature hashing, offline and free. Default. Used by CI and tests.
-//   openai - OpenAI embeddings API. Set EMBEDDING_PROVIDER=openai and OPENAI_API_KEY.
+// Turns text into vectors. Two providers, neither needs an API key:
+//   local - all-MiniLM-L6-v2 running in Node through transformers.js. Default. Semantic matching.
+//   hash  - deterministic feature hashing. Fully offline, no download. Used by CI and unit tests.
+import { pipeline } from "@huggingface/transformers";
+
+// The library type is too deep for TypeScript to check, so the one call we make is described here.
+type Extract = (texts: string[], options: Record<string, unknown>) => Promise<{ data: Float32Array }>;
 export interface Embedder {
   name: string;
   dim: number;
@@ -50,33 +54,28 @@ export class HashEmbedder implements Embedder {
   }
 }
 
-export class OpenAIEmbedder implements Embedder {
-  name: string;
-  dim: number;
+// Local sentence embeddings (all-MiniLM-L6-v2). No API key and no network after the first download.
+export class LocalEmbedder implements Embedder {
+  name = "local:all-MiniLM-L6-v2";
+  dim = 384;
+  private extractor: Promise<Extract> | undefined;
 
-  constructor(private model = process.env.EMBEDDING_MODEL ?? "text-embedding-3-small", dim = 1536) {
-    this.name = `openai:${this.model}`;
-    this.dim = dim;
+  private load(): Promise<Extract> {
+    this.extractor ??= pipeline("feature-extraction", "Xenova/all-MiniLM-L6-v2", { dtype: "fp32" }) as unknown as Promise<Extract>;
+    return this.extractor;
   }
 
   async embed(texts: string[]): Promise<Float32Array[]> {
-    const key = process.env.OPENAI_API_KEY ?? process.env.OPEN_API_KEY;
-    if (!key) throw new Error("OPENAI_API_KEY is not set");
-    const res = await fetch("https://api.openai.com/v1/embeddings", {
-      method: "POST",
-      headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
-      body: JSON.stringify({ model: this.model, input: texts }),
-    });
-    if (!res.ok) throw new Error(`OpenAI embeddings ${res.status}: ${await res.text()}`);
-    const data = (await res.json()) as { data: Array<{ embedding: number[] }> };
-    return data.data.map((d) => normalise(Float32Array.from(d.embedding)));
+    const extractor = await this.load();
+    const output = await extractor(texts, { pooling: "mean", normalize: true });
+    return texts.map((_, i) => Float32Array.from(output.data.slice(i * this.dim, (i + 1) * this.dim) as Float32Array));
   }
 }
 
-export function createEmbedder(provider = process.env.EMBEDDING_PROVIDER ?? "hash"): Embedder {
+export function createEmbedder(provider = process.env.EMBEDDING_PROVIDER ?? "local"): Embedder {
+  if (provider === "local") return new LocalEmbedder();
   if (provider === "hash") return new HashEmbedder();
-  if (provider === "openai") return new OpenAIEmbedder();
-  throw new Error(`Unknown EMBEDDING_PROVIDER: ${provider}`);
+  throw new Error(`Unknown EMBEDDING_PROVIDER: ${provider}. Use local or hash.`);
 }
 
 function normalise(v: Float32Array): Float32Array {
