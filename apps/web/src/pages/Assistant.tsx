@@ -1,5 +1,6 @@
 import { useRef, useState, type FormEvent } from "react";
 import { api, type Trace } from "../api";
+import { useSession } from "../session";
 
 interface Message {
   role: "user" | "assistant";
@@ -9,6 +10,7 @@ interface Message {
 }
 
 export function Assistant() {
+  const { accountId } = useSession();
   const [messages, setMessages] = useState<Message[]>([
     { role: "assistant", text: "Hello, I am the Quillmere help assistant. Ask me about your score, your report or how to dispute an entry." },
   ]);
@@ -27,7 +29,7 @@ export function Assistant() {
     setBusy(true);
     setMessages((m) => [...m, { role: "user", text }]);
     try {
-      const out = await api.chat(text, sessionId);
+      const out = await api.chat(text, sessionId, accountId!);
       setSessionId(out.sessionId);
       setTrace(out.trace);
       setMessages((m) => [...m, { role: "assistant", text: out.reply, citations: out.citations, requestId: out.trace.requestId }]);

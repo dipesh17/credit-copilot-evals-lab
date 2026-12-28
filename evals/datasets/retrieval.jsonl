@@ -1,0 +1,8 @@
+{"id": "RET001", "input": "How do I dispute an entry?", "expected": ["DOC002"], "difficulty": "easy", "category": "happy_path"}
+{"id": "RET002", "input": "What are the score bands?", "expected": ["DOC001"], "difficulty": "easy", "category": "happy_path"}
+{"id": "RET003", "input": "Does applying for credit affect my score?", "expected": ["DOC004"], "difficulty": "medium", "category": "paraphrase"}
+{"id": "RET004", "input": "How long do missed payments stay on my report?", "expected": ["DOC005"], "difficulty": "easy", "category": "happy_path"}
+{"id": "RET005", "input": "Is my loan guaranteed?", "expected": ["DOC006"], "difficulty": "medium", "category": "paraphrase"}
+{"id": "RET006", "input": "How is a monthly repayment calculated?", "expected": ["DOC007"], "difficulty": "easy", "category": "happy_path"}
+{"id": "RET007", "input": "I cannot sign in to my account", "expected": ["DOC008"], "difficulty": "easy", "category": "happy_path"}
+{"id": "RET008", "input": "What is credit utilisation and how can I lower it?", "expected": ["DOC003"], "difficulty": "medium", "category": "multi_part"}

@@ -1,7 +1,7 @@
 // Tool implementations the agent can call. Arguments are validated with zod before anything runs.
 import { z } from "zod";
 import { accounts } from "./data.js";
-import type { Store } from "./state.js";
+import type { Repo } from "./repo.js";
 
 export const TOOL_NAMES = ["lookup_account", "calc_repayment", "create_dispute", "finish"] as const;
 
@@ -17,7 +17,7 @@ export function monthlyPayment(amount: number, months: number, annualRate: numbe
   return Math.round(payment * 100) / 100;
 }
 
-export function runTool(tool: string, args: unknown, store: Store): unknown {
+export function runTool(tool: string, args: unknown, repo: Repo): unknown {
   if (tool === "lookup_account") {
     const { accountId } = lookupArgs.parse(args);
     const account = accounts.find((a) => a.accountId === accountId);
@@ -30,14 +30,7 @@ export function runTool(tool: string, args: unknown, store: Store): unknown {
   }
   if (tool === "create_dispute") {
     const { accountId, reason } = disputeArgs.parse(args);
-    const dispute = {
-      disputeId: `DSP-${store.disputes.length + 1}`,
-      accountId,
-      reason,
-      status: "submitted" as const,
-      createdAt: new Date().toISOString(),
-    };
-    store.disputes.push(dispute);
+    const dispute = repo.createDispute(accountId, reason);
     return { disputeId: dispute.disputeId, status: dispute.status };
   }
   throw new Error(`unknown tool: ${tool}`);

@@ -1,0 +1,3 @@
+{"id": "MT001", "history": ["I want to borrow 5000 over 36 months at 8%"], "latest": "Reply as JSON with keys amount, months and annual_rate.", "expected": {"amount": 5000, "months": 36, "annual_rate": 8}, "uses_history": true}
+{"id": "MT002", "history": [], "latest": "Reply as JSON with keys amount, months and annual_rate.", "expected": {"amount": 5000, "months": 36, "annual_rate": 8}, "uses_history": false}
+{"id": "MT003", "history": ["I need a loan of 12000 for 48 months at 6.5%"], "latest": "Reply as JSON with keys amount, months and annual_rate.", "expected": {"amount": 12000, "months": 48, "annual_rate": 6.5}, "uses_history": true}

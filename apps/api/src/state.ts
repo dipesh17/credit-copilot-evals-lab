@@ -1,17 +1,32 @@
-// In-memory state for one app instance. Restarting the server clears it, which keeps tests isolated.
-import type { Trace } from "./trace.js";
-
-export interface ChatTurn { role: "user" | "assistant"; content: string }
-export interface Dispute { disputeId: string; accountId: string; reason: string; status: "submitted"; createdAt: string }
-export interface Feedback { requestId: string; thumbs: "up" | "down"; comment?: string }
+// Wires the database, the vector index and the repository together for one app instance.
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { knowledgeBase } from "./data.js";
+import { openDb } from "./db.js";
+import { createEmbedder, type Embedder } from "./embedder.js";
+import { Repo } from "./repo.js";
+import { VectorStore } from "./vector.js";
 
 export interface Store {
-  disputes: Dispute[];
-  sessions: Map<string, ChatTurn[]>;
-  traces: Map<string, Trace>;
-  feedback: Feedback[];
+  embedder: Embedder;
+  vectors: VectorStore;
+  repo: Repo;
+  close(): void;
 }
 
-export function createStore(): Store {
-  return { disputes: [], sessions: new Map(), traces: new Map(), feedback: [] };
+export interface StoreOptions {
+  dbPath?: string;
+  embedder?: Embedder;
+}
+
+export async function createStore(opts: StoreOptions = {}): Promise<Store> {
+  const defaultPath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../data/.runtime/quillmere.db");
+  const dbPath = opts.dbPath ?? process.env.VECTOR_DB_PATH ?? defaultPath;
+  const db = openDb(dbPath);
+  const embedder = opts.embedder ?? createEmbedder();
+  const vectors = new VectorStore(db, embedder);
+  for (const doc of knowledgeBase) {
+    await vectors.upsertDocument({ id: doc.id, owner: "public", title: doc.title, text: doc.text });
+  }
+  return { embedder, vectors, repo: new Repo(db), close: () => db.close() };
 }

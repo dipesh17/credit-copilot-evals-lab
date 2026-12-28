@@ -6,6 +6,7 @@ const nav = [
   { to: "/credit-report", label: "Credit report" },
   { to: "/offers", label: "Offers" },
   { to: "/repayments", label: "Repayments" },
+  { to: "/documents", label: "Documents" },
   { to: "/disputes", label: "Disputes" },
   { to: "/assistant", label: "Help & chat" },
 ];

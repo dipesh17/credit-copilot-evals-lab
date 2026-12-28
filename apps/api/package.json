@@ -15,6 +15,7 @@
   "dependencies": {
     "@quillmere/llm": "workspace:*",
     "fastify": "^5.1.0",
+    "sqlite-vec": "0.1.6",
     "zod": "^3.23.8"
   },
   "devDependencies": {

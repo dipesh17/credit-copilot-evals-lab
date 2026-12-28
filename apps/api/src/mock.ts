@@ -14,7 +14,7 @@ function section(prompt: string, label: string): string {
 
 function parseDocs(prompt: string): Array<{ id: string; text: string }> {
   const docs: Array<{ id: string; text: string }> = [];
-  for (const m of prompt.matchAll(/\[(DOC\d{3})\] [^:\n]+: ([^\n]+)/g)) docs.push({ id: m[1], text: m[2] });
+  for (const m of prompt.matchAll(/\[([A-Za-z0-9-]+)\] [^:\n]+: ([^\n]+)/g)) docs.push({ id: m[1], text: m[2] });
   return docs;
 }
 

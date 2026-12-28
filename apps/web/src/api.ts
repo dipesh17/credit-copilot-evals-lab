@@ -50,8 +50,11 @@ export const api = {
       message: `Please dispute this entry: ${reason}`,
       accountId,
     }),
-  chat: (message: string, sessionId?: string) =>
-    post<{ sessionId: string; reply: string; citations: string[]; trace: Trace }>("/v1/chat", { message, sessionId }),
+  chat: (message: string, sessionId: string | undefined, accountId: string) =>
+    post<{ sessionId: string; reply: string; citations: string[]; trace: Trace }>("/v1/chat", { message, sessionId, accountId }),
+  documents: (accountId: string) => request<{ documents: Array<{ id: string; title: string; createdAt: string }> }>(`/v1/documents/${accountId}`),
+  uploadDocument: (accountId: string, title: string, text: string) =>
+    post<{ documentId: string; status: string }>("/v1/documents", { accountId, title, text }),
   offers: (input: { creditScore: number; annualIncome: number; requestedAmount?: number }) =>
     post<{ offers: Offer[]; disclaimer: string; trace: Trace }>("/v1/offers/recommend", { ...input, limit: 4 }),
   estimate: (input: { amount: number; months: number; annualRate: number }) =>

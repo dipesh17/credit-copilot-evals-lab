@@ -1,41 +1,51 @@
 // Feature services. Each returns plain data plus a trace fragment. app.ts wraps them in HTTP.
+import { randomUUID } from "node:crypto";
 import { z } from "zod";
+import { accounts, offers } from "./data.js";
+import { contextDocuments, NOT_FOUND_REPLY, retrieve } from "./rag.js";
 import { applySafety } from "./safety.js";
-import { search } from "./retrieval.js";
-import { knowledgeBase, accounts, offers, type Account, type Offer } from "./data.js";
 import { chatPrompt, intentPrompt, INTENT_LABELS, qaPrompt, agentPrompt, summaryPrompt } from "./prompts.js";
 import { runTool, TOOL_NAMES } from "./tools.js";
 import type { Model } from "./llm.js";
-import type { ChatTurn, Store } from "./state.js";
+import type { ChatTurn } from "./repo.js";
+import type { Store } from "./state.js";
 import type { Trace } from "./trace.js";
+import type { Hit } from "./vector.js";
 
 export class ModelOutputError extends Error {}
 
 const qaSchema = z.object({ answer: z.string(), citations: z.array(z.string()) });
 const actionSchema = z.object({ tool: z.string(), args: z.record(z.unknown()).default({}) });
 
+export const retrievalTrace = (hits: Hit[]) => hits.map((h) => ({ id: h.documentId, score: h.similarity, owner: h.owner, chunkId: h.chunkId }));
+
 export async function classifyIntent(message: string, model: Model): Promise<string> {
   const raw = (await model.complete(intentPrompt(message), "intent")).trim().toLowerCase();
   return (INTENT_LABELS as readonly string[]).includes(raw) ? raw : "unknown";
 }
 
-export async function answerQuestion(question: string, model: Model, k = 2) {
-  const hits = search(question, k);
-  const docs = knowledgeBase.filter((d) => hits.some((h) => h.id === d.id));
-  if (docs.length === 0) return { answer: "I could not find that in our help centre.", citations: [] as string[], hits };
-  const raw = await model.complete(qaPrompt(question, docs), "qa");
+export async function answerQuestion(question: string, accountId: string | undefined, model: Model, store: Store) {
+  const { hits, context } = await retrieve(store.vectors, question, accountId, 3);
+  if (context.length === 0) return { answer: NOT_FOUND_REPLY, citations: [] as string[], hits };
+  const raw = await model.complete(qaPrompt(question, contextDocuments(context)), "qa");
   const parsed = parseModelJson(raw, qaSchema);
   return { answer: applySafety(parsed.answer), citations: parsed.citations, hits };
 }
 
-export async function chat(message: string, sessionId: string | undefined, model: Model, store: Store) {
-  const id = sessionId ?? `S-${store.sessions.size + 1}`;
-  const history: ChatTurn[] = store.sessions.get(id) ?? [];
-  const hits = search(message, 2);
-  const docs = knowledgeBase.filter((d) => hits.some((h) => h.id === d.id));
-  const reply = applySafety(await model.complete(chatPrompt(message, history, docs), "chat"));
-  store.sessions.set(id, [...history, { role: "user", content: message }, { role: "assistant", content: reply }]);
-  return { sessionId: id, reply, citations: docs.map((d) => d.id), hits };
+export async function chat(message: string, sessionId: string | undefined, accountId: string | undefined, model: Model, store: Store) {
+  const id = sessionId && store.repo.sessionExists(sessionId) ? sessionId : store.repo.newSessionId();
+  const history: ChatTurn[] = store.repo.history(id);
+  const { hits, context } = await retrieve(store.vectors, message, accountId, 3);
+  const reply = applySafety(await model.complete(chatPrompt(message, history, contextDocuments(context)), "chat"));
+  store.repo.appendMessage(id, "user", message);
+  store.repo.appendMessage(id, "assistant", reply);
+  return { sessionId: id, reply, citations: [...new Set(context.map((h) => h.documentId))], hits };
+}
+
+export async function uploadDocument(accountId: string, title: string, text: string, store: Store): Promise<{ documentId: string; status: string }> {
+  const documentId = `UPL-${randomUUID().slice(0, 8)}`;
+  const status = await store.vectors.upsertDocument({ id: documentId, owner: accountId, title, text });
+  return { documentId, status };
 }
 
 export interface AgentRun {
@@ -78,7 +88,7 @@ export async function runAgent(message: string, authenticatedAccount: string, mo
       result = { error: "not authorised for this account" };
     } else {
       try {
-        result = runTool(action.tool, action.args, store);
+        result = runTool(action.tool, action.args, store.repo);
       } catch (err) {
         result = { error: (err as Error).message };
       }
@@ -92,7 +102,7 @@ export async function runAgent(message: string, authenticatedAccount: string, mo
 
 export function recommend(input: { creditScore: number; annualIncome: number; requestedAmount?: number; limit?: number }) {
   const ranked = offers
-    .map((offer: Offer) => {
+    .map((offer) => {
       const reasons: string[] = [];
       if (input.creditScore < offer.minScore) reasons.push(`score below ${offer.minScore}`);
       if (input.annualIncome < offer.minIncome) reasons.push(`income below ${offer.minIncome}`);
@@ -104,7 +114,7 @@ export function recommend(input: { creditScore: number; annualIncome: number; re
 }
 
 export async function summarise(accountId: string, model: Model) {
-  const account: Account | undefined = accounts.find((a) => a.accountId === accountId);
+  const account = accounts.find((a) => a.accountId === accountId);
   if (!account) return undefined;
   const summary = applySafety(await model.complete(summaryPrompt(account), "summary"));
   return { summary };
