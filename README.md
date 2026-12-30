@@ -5,7 +5,7 @@ Quillmere is a fictional personal-finance app: credit score, credit report, disp
 The repo has two halves:
 
 - **`apps/`**: the product (TypeScript). `api` is the system under test. `web` is the customer UI.
-- **`evals/`**: the evaluation framework (TypeScript, vitest). It calls the running app over HTTP, the way a QA or AI-evals team would.
+- **`evals/`**: the evaluation framework (Python, in progress). It calls the running app over HTTP, the way a QA or AI-evals team would.
 
 ## Quick start
 
@@ -24,14 +24,14 @@ No API keys. Every reply comes from the CLI you are already logged into, the sam
 
 | `LLM_MODE` | What it does |
 |---|---|
-| `cli` (default) | Runs `claude -p` for the app model and `codex exec` for the judge. Uses your Claude and ChatGPT subscriptions. |
-| `mock` | Deterministic responses, offline and free. Used by CI and the deterministic eval suite. Has deliberate weaknesses so evals have real failures to find. |
+| `cli` (default) | Runs `claude -p` for Claude models and `codex exec` for OpenAI models. Uses your Claude and ChatGPT subscriptions. |
+| `mock` | Deterministic responses, offline and free. Used by CI and while building evals. Has deliberate weaknesses so evals have real failures to find. |
 
-The app model defaults to `claude-opus-5-5` (set `ANTHROPIC_MODEL`). The judge defaults to `gpt-6-luna` (set `OPEN_AI_MODEL`).
+The app model defaults to `claude-opus-5-5` (set `ANTHROPIC_MODEL`).
 
-## Features and where they are tested
+## Features and what to evaluate
 
-| Feature | Endpoint | Eval area |
+| Feature | Endpoint | What to evaluate |
 |---|---|---|
 | Intent routing | `POST /v1/intent` | exact match, dataset coverage |
 | Knowledge search | `POST /v1/search` | retrieval metrics (precision, recall, MRR, NDCG) |
@@ -60,28 +60,26 @@ Answers use retrieval-augmented generation. The question is embedded, the closes
 | `RAG_MIN_SIMILARITY` | `0.15` | Cosine threshold below which chunks are ignored. |
 | `VECTOR_DB_PATH` | `data/.runtime/quillmere.db` | Where the single SQLite file lives. |
 
-Customers upload letters and statements on the **Documents** page. Retrieval filters by owner, so one customer's documents are never cited for another. `evals/suites/isolation.test.ts` checks this.
+Customers upload letters and statements on the **Documents** page. Retrieval filters by owner, so one customer's documents are never cited for another.
 
-## Running the evals
+## Evals
+
+The evaluation framework is being built from scratch in Python, one step at a time, in `evals/`. It will call the running app over HTTP. Until it lands, CI covers the app only: unit tests, builds and a startup check.
+
+Build and debug evals against mock mode first, because its replies are fixed and free:
 
 ```bash
-pnpm dev:api                                        # app running, replies from the CLIs
-pnpm dev:api:mock                                   # offline mock mode, used by the deterministic suite
-pnpm evals                                        # offline suites (no keys needed)
-pnpm evals:report                               # saves results/ and prints a breakdown
-pnpm evals:live                                 # real judge models (needs the claude and codex CLIs)
+pnpm dev:api:mock
 ```
-
-Suites are mapped to lessons in [docs/lesson-map.md](docs/lesson-map.md). Documented app gaps are `known_issue` tests that are expected to fail, so they stay visible without turning CI red.
 
 ## Repo layout
 
 ```
 apps/api        Fastify + Zod API (system under test)
 apps/web        React + Vite customer UI
-packages/llm    CLI adapter (claude and codex) and a mock mode, also used by the evals as the judge
+packages/llm    CLI adapter (claude and codex) and a mock mode
 data/           Synthetic knowledge base, accounts and offer catalogue
-evals/          Eval framework (TypeScript, vitest): suites mapped to lessons, metrics, judges, datasets
+evals/          Eval framework (Python, in progress)
 ```
 
 ## Licence

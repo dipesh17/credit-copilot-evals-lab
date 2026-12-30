@@ -29,12 +29,5 @@ jobs:
       - name: Start the app in mock mode
         run: |
           LLM_MODE=mock EMBEDDING_PROVIDER=hash PORT=3000 pnpm --filter @quillmere/api start > api.log 2>&1 &
-          for i in $(seq 1 60); do curl -sf http://127.0.0.1:3000/healthz && break; sleep 1; done
-      - name: Offline evals (deterministic, mock app)
-        run: pnpm evals
-      # Live judge evals call the Claude and Codex CLIs, which need a local login, so they run on your machine: pnpm evals:live
-      - if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: eval-results
-          path: evals/results/
+          for i in $(seq 1 60); do curl -sf http://127.0.0.1:3000/healthz && exit 0; sleep 1; done
+          echo "The app did not start within 60 seconds"; cat api.log; exit 1

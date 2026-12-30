@@ -10,9 +10,6 @@
   "scripts": {
     "dev:api": "pnpm --filter @quillmere/api dev",
     "typecheck": "pnpm -r typecheck",
-    "evals": "pnpm --filter @quillmere/evals test",
-    "evals:report": "pnpm --filter @quillmere/evals report",
-    "evals:live": "pnpm --filter @quillmere/evals test:live",
     "test": "pnpm -r test",
     "build:llm": "pnpm --filter @quillmere/llm build",
     "dev:api:mock": "LLM_MODE=mock EMBEDDING_PROVIDER=hash pnpm --filter @quillmere/api dev"
