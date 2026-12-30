@@ -10,9 +10,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      # The pnpm version comes from "packageManager" in package.json.
       - uses: pnpm/action-setup@v4
-        with:
-          version: 9
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -25,6 +24,8 @@ jobs:
           pnpm --filter @quillmere/api test
       - name: Web build
         run: pnpm --filter @quillmere/web build
+      - name: Build the API
+        run: pnpm --filter @quillmere/api build
       - name: Start the app in mock mode
         run: |
           LLM_MODE=mock EMBEDDING_PROVIDER=hash PORT=3000 pnpm --filter @quillmere/api start > api.log 2>&1 &
